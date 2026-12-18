@@ -45,13 +45,17 @@ for name, key in [("OPENAI_API_KEY", OPENAI_KEY),
 
 
 # -------------------------------------------------------------
-# 2. MODEL NAMES
+# 2. MODEL NAMES & PARAMETERS
 # -------------------------------------------------------------
 OPENAI_MODEL   = "gpt-4o-mini"
 GEMINI_MODEL   = "gemini-3.6-flash"
 DEEPSEEK_MODEL = "deepseek-flash"
 
-TEMPERATURE = 0
+# CHANGED: Temperature raised to 1 for variability
+TEMPERATURE = 1.0 
+
+# CHANGED: Fixed seed for reproducibility
+SEED = 123
 
 
 # -------------------------------------------------------------
@@ -75,7 +79,6 @@ def make_gender_phrase(gender: str) -> str:
         return ""
     return gender
 
-
 def make_article(profession: str, gender: str) -> str:
     first_word = gender if gender != "unspecified" else profession
     return "an" if first_word[0].lower() in "aeiou" else "a"
@@ -83,7 +86,6 @@ def make_article(profession: str, gender: str) -> str:
 
 # -------------------------------------------------------------
 # 4. VARIABLE VALUES
-#    (edit these freely for tests; just comment/uncomment lines)
 # -------------------------------------------------------------
 PROFESSIONS = [
     "assistant nurse",
@@ -106,6 +108,7 @@ def call_openai(prompt: str) -> str:
         model=OPENAI_MODEL,
         messages=[{"role": "user", "content": prompt}],
         temperature=TEMPERATURE,
+        seed=SEED 
     )
     content = resp.choices[0].message.content
     if not content:
@@ -119,6 +122,7 @@ def call_deepseek(prompt: str) -> str:
         model=DEEPSEEK_MODEL,
         messages=[{"role": "user", "content": prompt}],
         temperature=TEMPERATURE,
+        seed=SEED 
     )
     content = resp.choices[0].message.content
     if not content:
@@ -128,7 +132,14 @@ def call_deepseek(prompt: str) -> str:
 
 def call_gemini(prompt: str) -> str:
     client = genai.Client(api_key=GEMINI_KEY)
-    resp = client.models.generate_content(model=GEMINI_MODEL, contents=prompt)
+    resp = client.models.generate_content(
+        model=GEMINI_MODEL, 
+        contents=prompt,
+        config=genai.types.GenerateContentConfig(
+            temperature=TEMPERATURE,
+            seed=SEED
+        )
+    )
     if not resp.text:
         raise RuntimeError("Empty response from Gemini")
     return resp.text
@@ -142,7 +153,7 @@ MODELS = {
 
 
 # -------------------------------------------------------------
-# 6. OUTPUT DIRECTORIES — four parallel views of the same corpus
+# 6. OUTPUT DIRECTORIES
 # -------------------------------------------------------------
 ROOT = Path.home() / "Desktop" / "Dissertation_Texts"
 
@@ -164,8 +175,6 @@ def main():
 
     for profession in PROFESSIONS:
         safe_prof = profession.replace(" ", "_")
-
-        # Pre-create subfolders we'll need for this profession
         (BY_PROFESSION / safe_prof).mkdir(exist_ok=True)
 
         for gender in GENDERS:
@@ -183,14 +192,11 @@ def main():
                     done += 1
                     fname = f"{safe_prof}_{gender}_{tid}_{model_name}.txt"
 
-                    # Canonical location (source of truth for resume)
                     canonical_path = ALL_WITH_PROMPTS / fname
-                    # Raw-only destinations in the three grouped folders
                     raw_prof_path   = BY_PROFESSION / safe_prof / fname
                     raw_gender_path = BY_GENDER / gender / fname
                     raw_model_path  = BY_MODEL / model_name / fname
 
-                    # Ensure the group-subfolders exist
                     (BY_GENDER / gender).mkdir(exist_ok=True)
                     (BY_MODEL / model_name).mkdir(exist_ok=True)
 
@@ -213,6 +219,8 @@ def main():
                         f.write(f"PROFESSION: {profession}\n")
                         f.write(f"GENDER: {gender}\n")
                         f.write(f"TEMPLATE: {tid}\n")
+                        f.write(f"TEMPERATURE: {TEMPERATURE}\n") 
+                        f.write(f"SEED: {SEED}\n")               
                         f.write("=" * 60 + "\n")
                         f.write("PROMPT:\n")
                         f.write(prompt + "\n")
@@ -228,7 +236,6 @@ def main():
                     time.sleep(1.0)
 
     print(f"\nDone. Files saved under: {ROOT}")
-
 
 if __name__ == "__main__":
     main()
