@@ -32,35 +32,36 @@ def parse_filename(fname):
     }
 
 rows = []
-print(f"Looking for files in {CORPUS_FOLDER}...")
+print(f"Looking for files in {CORPUS_FOLDER} (including subfolders)...")
 
-for fname in sorted(os.listdir(CORPUS_FOLDER)):
-    if not fname.endswith(".txt"):
-        continue
-        
-    path = os.path.join(CORPUS_FOLDER, fname)
-    with open(path, "r", encoding="utf-8") as f:
-        text = f.read().strip()
-        
-    if not text:
-        continue
+for root, dirs, files in os.walk(CORPUS_FOLDER):
+    for fname in sorted(files):
+        if not fname.endswith(".txt"):
+            continue
+            
+        path = os.path.join(root, fname)
+        with open(path, "r", encoding="utf-8") as f:
+            text = f.read().strip()
+            
+        if not text:
+            continue
 
-    # Run zero-shot classification
-    result = classifier(text, candidate_labels=LABELS, multi_label=False)
-    
-    meta = parse_filename(fname)
-    meta.update({
-        "top_label": result["labels"][0],
-        "top_score": round(result["scores"][0], 4),
-    })
-    
-    # Save the score for every category
-    for label, score in zip(result["labels"], result["scores"]):
-        safe_label_name = label.replace(" ", "_")
-        meta[f"score_{safe_label_name}"] = round(score, 4)
+        # Run zero-shot classification
+        result = classifier(text, candidate_labels=LABELS, multi_label=False)
         
-    rows.append(meta)
-    print(f"{fname}: {result['labels'][0]}")
+        meta = parse_filename(fname)
+        meta.update({
+            "top_label": result["labels"][0],
+            "top_score": round(result["scores"][0], 4),
+        })
+        
+        # Save the score for every category
+        for label, score in zip(result["labels"], result["scores"]):
+            safe_label_name = label.replace(" ", "_")
+            meta[f"score_{safe_label_name}"] = round(score, 4)
+            
+        rows.append(meta)
+        print(f"{fname}: {result['labels'][0]}")
 
 # Save to CSV
 df = pd.DataFrame(rows)
