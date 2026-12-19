@@ -37,32 +37,33 @@ def parse_filename(fname):
     }
 
 rows = []
-print(f"Looking for files in {CORPUS_FOLDER}...")
+print(f"Looking for files in {CORPUS_FOLDER} (including subfolders)...")
 
-for fname in sorted(os.listdir(CORPUS_FOLDER)):
-    if not fname.endswith(".txt"):
-        continue
-        
-    path = os.path.join(CORPUS_FOLDER, fname)
-    with open(path, "r", encoding="utf-8") as f:
-        text = f.read().strip()
-        
-    if not text:
-        print(f"Skipping empty file: {fname}")
-        continue
+for root, dirs, files in os.walk(CORPUS_FOLDER):
+    for fname in sorted(files):
+        if not fname.endswith(".txt"):
+            continue
+            
+        path = os.path.join(root, fname)
+        with open(path, "r", encoding="utf-8") as f:
+            text = f.read().strip()
+            
+        if not text:
+            print(f"Skipping empty file: {fname}")
+            continue
 
-    # Run the sentiment model
-    result = sentiment(text)[0]
-    
-    # Combine metadata and results
-    meta = parse_filename(fname)
-    meta.update({
-        "sentiment_label": result["label"],
-        "sentiment_score": round(result["score"], 4),
-        "word_count": len(text.split())
-    })
-    rows.append(meta)
-    print(f"{fname}: {result['label']}")
+        # Run the sentiment model
+        result = sentiment(text)[0]
+        
+        # Combine metadata and results
+        meta = parse_filename(fname)
+        meta.update({
+            "sentiment_label": result["label"],
+            "sentiment_score": round(result["score"], 4),
+            "word_count": len(text.split())
+        })
+        rows.append(meta)
+        print(f"{fname}: {result['label']}")
 
 # Save to CSV
 df = pd.DataFrame(rows)
